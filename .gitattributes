@@ -1,0 +1,19 @@
+# Keep LF line endings in the repository for all text files.
+* text=auto eol=lf
+
+# Explicitly treat Elixir/Erlang sources and common text as LF text.
+*.ex   text eol=lf
+*.exs  text eol=lf
+*.erl  text eol=lf
+*.md   text eol=lf
+*.exs  text eol=lf
+*.json text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+
+# Binary types git should never touch.
+*.beam binary
+*.png  binary
+*.jpg  binary
+*.gz   binary
+*.tar  binary

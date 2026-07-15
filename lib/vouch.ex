@@ -1,0 +1,65 @@
+defmodule Vouch do
+  @moduledoc """
+  Vouch — a composable chain of trustworthy-connection checks for Elixir & the BEAM.
+
+  Validation goes beyond a bare TLS handshake: reachability, secure transport
+  (TLS/PKI), and data integrity/attestation, assembled as a *string* of checks
+  that halts the moment trust breaks.
+
+  ## Three ways to use it
+
+  ### 1. A single check, standalone (functional core)
+
+      {:ok, chain} = Vouch.TLS.peer_chain("example.com", 443)
+      Vouch.Pinning.verify(chain, spki: "sha256//abc...")
+
+  ### 2. A hand-rolled subset with `with`
+
+      with {:ok, chain} <- Vouch.TLS.peer_chain("example.com", 443),
+           :ok <- Vouch.Pinning.verify(chain, spki: "sha256//abc...") do
+        :trusted
+      else
+        error -> {:untrusted, error}
+      end
+
+  ### 3. The full managed pipeline
+
+      "example.com"
+      |> Vouch.connect(port: 443)
+      |> Vouch.reachable()
+      |> Vouch.tls_handshake()
+      |> Vouch.pinning(spki: "sha256//abc...")
+      |> Vouch.report()
+
+  For a reusable, named policy, see `Vouch.Profile`.
+  """
+
+  alias Vouch.{Chain, Context, Report}
+
+  @doc "Start a trust chain for `host` (see `Vouch.Context.new/2` for options)."
+  @spec connect(String.t(), keyword()) :: Context.t()
+  def connect(host, opts \\ []), do: Context.new(host, opts)
+
+  @doc "Finalize a chain into a `Vouch.Report`."
+  @spec report(Context.t()) :: Report.t()
+  def report(%Context{} = ctx), do: Report.from_context(ctx)
+
+  # --- Pipe-friendly sugar: each appends one adapter to the running chain. ---
+  # These are the ONLY convenience layer; there is no third code path — each
+  # simply runs the matching `Vouch.Checks.*` adapter via `Vouch.Chain`.
+
+  @doc "Append a TCP reachability check (Layer 1)."
+  @spec reachable(Context.t(), keyword()) :: Context.t()
+  def reachable(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Reachability.TCP, opts}])
+
+  @doc "Append a TLS handshake check that captures the peer chain (Layer 2)."
+  @spec tls_handshake(Context.t(), keyword()) :: Context.t()
+  def tls_handshake(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Transport.TLSHandshake, opts}])
+
+  @doc "Append a certificate/public-key pinning check (Layer 2)."
+  @spec pinning(Context.t(), keyword()) :: Context.t()
+  def pinning(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Transport.Pinning, opts}])
+end
