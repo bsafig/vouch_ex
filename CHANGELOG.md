@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **Layer 2 (secure transport) implemented**:
+  - `Vouch.TLS` now captures the full peer chain (leaf + intermediates) and
+    supports mutual TLS (`:cert`/`:key`/`:certfile`/`:keyfile`).
+  - `Vouch.Hostname` — RFC 6125 hostname verification (SAN/CN).
+  - `Vouch.ChainValidation` — X.509 path validation to a trust anchor
+    (`:trust_anchors` or CAStore).
+  - `Vouch.Revocation` — CRL-based revocation (signature check + serial match),
+    with explicit `:crl_der` and best-effort CDP fetch. OCSP + caching planned.
+  - Adapters `Vouch.Checks.Transport.{Hostname,ChainValidation,Revocation}`.
+  - Pipe API: `hostname_verified/2`, `chain_valid/2`, `revocation/2`.
+  - Offline tests using generated CA/leaf/CRL fixtures and a loopback TLS server
+    (chain capture + mTLS).
+
 - **Layer 1 (reachability & health) complete**:
   - `Vouch.DNS` — hostname resolution with family selection and timeout.
   - `Vouch.HTTP` — HTTP(S) health checks (status, expected-status ranges) via Mint.

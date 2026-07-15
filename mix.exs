@@ -9,6 +9,7 @@ defmodule Vouch.MixProject do
       app: :vouch,
       version: @version,
       elixir: "~> 1.15",
+      elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
       deps: deps(),
       name: "Vouch",
@@ -25,6 +26,9 @@ defmodule Vouch.MixProject do
       mod: {Vouch.Application, []}
     ]
   end
+
+  defp elixirc_paths(:test), do: ["lib", "test/support"]
+  defp elixirc_paths(_), do: ["lib"]
 
   defp deps do
     [

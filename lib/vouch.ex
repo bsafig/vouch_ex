@@ -73,4 +73,19 @@ defmodule Vouch do
   @spec pinning(Context.t(), keyword()) :: Context.t()
   def pinning(%Context{} = ctx, opts \\ []),
     do: Chain.run(ctx, [{Vouch.Checks.Transport.Pinning, opts}])
+
+  @doc "Append a hostname verification check (Layer 2)."
+  @spec hostname_verified(Context.t(), keyword()) :: Context.t()
+  def hostname_verified(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Transport.Hostname, opts}])
+
+  @doc "Append an X.509 chain validation check (Layer 2)."
+  @spec chain_valid(Context.t(), keyword()) :: Context.t()
+  def chain_valid(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Transport.ChainValidation, opts}])
+
+  @doc "Append a certificate revocation (CRL) check (Layer 2)."
+  @spec revocation(Context.t(), keyword()) :: Context.t()
+  def revocation(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Transport.Revocation, opts}])
 end

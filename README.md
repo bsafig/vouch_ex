@@ -110,7 +110,8 @@ Vouch                     top-level API + pipe sugar
 ├── Vouch.Chain           short-circuiting runner (+ :telemetry spans)
 ├── Vouch.Result/Report   structured per-check + overall verdicts
 ├── Vouch.Profile         `use`-macro DSL for named, reusable policies
-├── Vouch.{Reachability,TLS,Pinning}   functional cores (standalone)
+├── functional cores (standalone): Vouch.{DNS,Reachability,HTTP,Retry,
+│     TLS,Pinning,Hostname,ChainValidation,Revocation}
 ├── Vouch.Checks.*        pipeline adapters (thin)
 └── Vouch.Cache.*         supervised OCSP/CRL caches
 ```
@@ -138,12 +139,14 @@ mix format
 | L1 | TCP reachability | ✅ implemented + tested |
 | L1 | HTTP(S) health checks | ✅ implemented + tested |
 | L1 | Retry/backoff + timeouts | ✅ implemented + tested |
-| L2 | TLS handshake (peer chain) | ✅ implemented (leaf only) |
+| L2 | TLS handshake + full chain capture | ✅ implemented + tested |
 | L2 | Certificate/SPKI pinning | ✅ implemented + tested |
-| L2 | Full X.509 chain validation | ⬜ planned |
-| L2 | Hostname verification | ⬜ planned |
-| L2 | OCSP/CRL revocation (cached) | 🚧 cache skeleton |
-| L2 | Mutual TLS (mTLS) | ⬜ planned |
+| L2 | Full X.509 chain validation | ✅ implemented + tested |
+| L2 | Hostname verification | ✅ implemented + tested |
+| L2 | Mutual TLS (mTLS) | ✅ implemented + tested |
+| L2 | Certificate revocation (CRL) | ✅ implemented + tested |
+| L2 | Revocation CRL auto-fetch (CDP) | 🚧 best-effort (network) |
+| L2 | OCSP revocation + response caching | ⬜ planned |
 | L3 | HTTP Message Signatures (RFC 9421) | ⬜ planned |
 | L3 | Payload hash/signature | ⬜ planned |
 | L3 | Response schema validation | ⬜ planned |
