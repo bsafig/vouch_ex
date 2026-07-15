@@ -65,7 +65,9 @@ end
 ```elixir
 "example.com"
 |> Vouch.connect(port: 443)
+|> Vouch.resolvable()
 |> Vouch.reachable()
+|> Vouch.http_healthy(path: "/health")
 |> Vouch.tls_handshake()
 |> Vouch.pinning(spki: "sha256//abc...")
 |> Vouch.report()
@@ -132,9 +134,10 @@ mix format
 
 | Layer | Check | Status |
 |-------|-------|--------|
-| L1 | TCP reachability | ✅ implemented |
-| L1 | DNS resolution | ⬜ planned |
-| L1 | HTTP(S) health + retry/backoff | ⬜ planned |
+| L1 | DNS resolution | ✅ implemented + tested |
+| L1 | TCP reachability | ✅ implemented + tested |
+| L1 | HTTP(S) health checks | ✅ implemented + tested |
+| L1 | Retry/backoff + timeouts | ✅ implemented + tested |
 | L2 | TLS handshake (peer chain) | ✅ implemented (leaf only) |
 | L2 | Certificate/SPKI pinning | ✅ implemented + tested |
 | L2 | Full X.509 chain validation | ⬜ planned |

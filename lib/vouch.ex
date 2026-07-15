@@ -26,6 +26,7 @@ defmodule Vouch do
 
       "example.com"
       |> Vouch.connect(port: 443)
+      |> Vouch.resolvable()
       |> Vouch.reachable()
       |> Vouch.tls_handshake()
       |> Vouch.pinning(spki: "sha256//abc...")
@@ -48,10 +49,20 @@ defmodule Vouch do
   # These are the ONLY convenience layer; there is no third code path — each
   # simply runs the matching `Vouch.Checks.*` adapter via `Vouch.Chain`.
 
+  @doc "Append a DNS resolution check (Layer 1)."
+  @spec resolvable(Context.t(), keyword()) :: Context.t()
+  def resolvable(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Reachability.DNS, opts}])
+
   @doc "Append a TCP reachability check (Layer 1)."
   @spec reachable(Context.t(), keyword()) :: Context.t()
   def reachable(%Context{} = ctx, opts \\ []),
     do: Chain.run(ctx, [{Vouch.Checks.Reachability.TCP, opts}])
+
+  @doc "Append an HTTP(S) health check (Layer 1)."
+  @spec http_healthy(Context.t(), keyword()) :: Context.t()
+  def http_healthy(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Reachability.HTTPHealth, opts}])
 
   @doc "Append a TLS handshake check that captures the peer chain (Layer 2)."
   @spec tls_handshake(Context.t(), keyword()) :: Context.t()

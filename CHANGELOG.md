@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **Layer 1 (reachability & health) complete**:
+  - `Vouch.DNS` — hostname resolution with family selection and timeout.
+  - `Vouch.HTTP` — HTTP(S) health checks (status, expected-status ranges) via Mint.
+  - `Vouch.Retry` — exponential backoff with jitter and a `retry_on` predicate.
+  - Adapters `Vouch.Checks.Reachability.{DNS,TCP,HTTPHealth}`, all retry-wrapped.
+  - Pipe API: `Vouch.resolvable/2`, `Vouch.reachable/2`, `Vouch.http_healthy/2`.
+  - Tests for DNS (localhost), TCP (local listener), HTTP (canned server), and
+    retry/backoff — all offline and deterministic.
+
+### Added (initial scaffold)
 - Core framework: `Vouch.Context`, `Vouch.Check` behaviour, `Vouch.Chain` runner
   (short-circuiting, with `:telemetry` spans), `Vouch.Result`, `Vouch.Report`.
 - `Vouch.Profile` `use`-macro DSL for reusable, named trust policies.
