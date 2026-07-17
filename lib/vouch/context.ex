@@ -56,6 +56,16 @@ defmodule Vouch.Context do
   def put_peer_chain(%__MODULE__{} = ctx, chain) when is_list(chain),
     do: %{ctx | peer_chain: chain}
 
+  @doc """
+  Store the fetched response so Layer-3 (data-integrity) checks can inspect it.
+
+  `response` is a map with any of `:status`, `:headers` (a list of
+  `{name, value}` pairs) and `:body` (a raw binary).
+  """
+  @spec put_response(t(), map()) :: t()
+  def put_response(%__MODULE__{} = ctx, response) when is_map(response),
+    do: %{ctx | response: response}
+
   @doc "Store a value in the scratch space for later checks."
   @spec assign(t(), atom(), term()) :: t()
   def assign(%__MODULE__{} = ctx, key, value) when is_atom(key),

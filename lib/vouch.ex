@@ -88,4 +88,29 @@ defmodule Vouch do
   @spec revocation(Context.t(), keyword()) :: Context.t()
   def revocation(%Context{} = ctx, opts \\ []),
     do: Chain.run(ctx, [{Vouch.Checks.Transport.Revocation, opts}])
+
+  @doc "Attach a fetched response so Layer-3 checks can inspect it."
+  @spec with_response(Context.t(), map()) :: Context.t()
+  def with_response(%Context{} = ctx, response),
+    do: Context.put_response(ctx, response)
+
+  @doc "Append a Content-Digest payload-integrity check (Layer 3)."
+  @spec content_digest(Context.t(), keyword()) :: Context.t()
+  def content_digest(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Integrity.Digest, opts}])
+
+  @doc "Append an HTTP Message Signature check (RFC 9421, Layer 3)."
+  @spec message_signature(Context.t(), keyword()) :: Context.t()
+  def message_signature(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Integrity.Signature, opts}])
+
+  @doc "Append a response-body schema check (Layer 3)."
+  @spec schema_valid(Context.t(), keyword()) :: Context.t()
+  def schema_valid(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Integrity.Schema, opts}])
+
+  @doc "Append a remote-attestation check (Layer 3)."
+  @spec attested(Context.t(), keyword()) :: Context.t()
+  def attested(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Integrity.Attestation, opts}])
 end

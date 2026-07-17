@@ -9,10 +9,10 @@ Most tooling stops at the TLS handshake. Vouch lets you assemble a complete
 *string* of trust checks — reachability, secure transport, and data integrity —
 that halts the moment trust breaks, and tells you exactly which link failed.
 
-> ⚠️ **Status: early scaffold (v0.1.0).** The framework (context, checks, chain,
-> profiles, reporting) and the pinning slice are implemented with tests. TLS
-> handshake and TCP reachability are implemented but network-dependent. Most
-> transport/integrity checks are stubs — see the [Roadmap](#roadmap).
+> ⚠️ **Status: pre-release (v0.1.0).** Layers 1–3 are implemented with offline
+> tests: reachability & health, secure transport / PKI, and data integrity &
+> attestation. OCSP revocation and CRL auto-fetch remain best-effort/planned —
+> see the [Roadmap](#roadmap).
 
 ## Why
 
@@ -74,6 +74,31 @@ end
 #=> %Vouch.Report{verdict: :trusted, results: [...]}
 ```
 
+### Layer 3: verifying the payload, not just the pipe
+
+Once bytes arrive, attach the response and keep the chain going — payload
+integrity, message signatures, shape, and attestation are just more links.
+
+```elixir
+"api.example.com"
+|> Vouch.connect(port: 443)
+|> Vouch.tls_handshake()
+|> Vouch.with_response(%{status: 200, headers: resp_headers, body: resp_body})
+|> Vouch.content_digest()                       # body matches Content-Digest
+|> Vouch.message_signature(key: pubkey)         # RFC 9421 signature verifies
+|> Vouch.schema_valid(schema: %{"id" => :integer, "name" => :string})
+|> Vouch.report()
+```
+
+Each core is equally usable on its own:
+
+```elixir
+Vouch.Digest.verify(body, "sha-256=:X48E9qOokqqrvdts8nOJRJN3OWDUoyWxBf7kbu9DBPE=:")
+Vouch.Signature.verify(message, key: pubkey)
+Vouch.Schema.validate(decoded, %{"id" => :integer})
+Vouch.Attestation.verify(evidence, verifier: MyApp.NitroVerifier)
+```
+
 ### A reusable trust profile
 
 ```elixir
@@ -111,7 +136,8 @@ Vouch                     top-level API + pipe sugar
 ├── Vouch.Result/Report   structured per-check + overall verdicts
 ├── Vouch.Profile         `use`-macro DSL for named, reusable policies
 ├── functional cores (standalone): Vouch.{DNS,Reachability,HTTP,Retry,
-│     TLS,Pinning,Hostname,ChainValidation,Revocation}
+│     TLS,Pinning,Hostname,ChainValidation,Revocation,
+│     Digest,Signature,Schema,Attestation}
 ├── Vouch.Checks.*        pipeline adapters (thin)
 └── Vouch.Cache.*         supervised OCSP/CRL caches
 ```
@@ -147,10 +173,10 @@ mix format
 | L2 | Certificate revocation (CRL) | ✅ implemented + tested |
 | L2 | Revocation CRL auto-fetch (CDP) | 🚧 best-effort (network) |
 | L2 | OCSP revocation + response caching | ⬜ planned |
-| L3 | HTTP Message Signatures (RFC 9421) | ⬜ planned |
-| L3 | Payload hash/signature | ⬜ planned |
-| L3 | Response schema validation | ⬜ planned |
-| L3 | Remote attestation hooks | ⬜ planned |
+| L3 | Content-Digest payload integrity (RFC 9530) | ✅ implemented + tested |
+| L3 | HTTP Message Signatures (RFC 9421) | ✅ implemented + tested |
+| L3 | Response schema validation | ✅ implemented + tested |
+| L3 | Remote attestation hooks | ✅ implemented + tested |
 
 ## License
 

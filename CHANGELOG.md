@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **Layer 3 (data integrity & attestation) implemented**:
+  - `Vouch.Digest` — `Content-Digest` payload integrity (RFC 9530), compute and
+    verify over SHA-256/SHA-512.
+  - `Vouch.Signature` — HTTP Message Signatures (RFC 9421): byte-exact signature
+    base construction plus verify/sign for ed25519, ecdsa-p256-sha256,
+    ecdsa-p384-sha384, rsa-pss-sha512, rsa-v1_5-sha256, and hmac-sha256.
+  - `Vouch.Schema` — dependency-free structural validation of a decoded body.
+  - `Vouch.Attestation` — pluggable remote-attestation hook with a
+    `Vouch.Attestation.Verifier` behaviour.
+  - Adapters `Vouch.Checks.Integrity.{Digest,Signature,Schema,Attestation}`.
+  - Pipe API: `with_response/2`, `content_digest/2`, `message_signature/2`,
+    `schema_valid/2`, `attested/2`; `Vouch.Context.put_response/2`.
+  - Offline tests, including the RFC 9421 §2.5 signature-base vector and
+    sign/verify round trips per algorithm.
+
+### Fixed
+- `Vouch.Chain` now loads a check module before probing for `init/1`, so option
+  defaults are applied even when the adapter has not been referenced yet.
+
+### Added (Layer 2)
 - **Layer 2 (secure transport) implemented**:
   - `Vouch.TLS` now captures the full peer chain (leaf + intermediates) and
     supports mutual TLS (`:cert`/`:key`/`:certfile`/`:keyfile`).

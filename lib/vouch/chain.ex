@@ -41,6 +41,7 @@ defmodule Vouch.Chain do
   defp normalize(mod) when is_atom(mod), do: {mod, init(mod, [])}
 
   defp init(mod, opts) do
+    Code.ensure_loaded(mod)
     if function_exported?(mod, :init, 1), do: mod.init(opts), else: opts
   end
 end
