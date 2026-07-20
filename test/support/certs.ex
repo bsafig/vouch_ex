@@ -81,6 +81,14 @@ defmodule VouchTest.Certs do
     {cert, key}
   end
 
+  @doc "Generate a subordinate CA signed by `ca_cert`/`ca_key`. Returns `{cert, key}`."
+  def intermediate(ca_cert, ca_key, cn \\ "Vouch Test Sub-CA") do
+    key = X509.PrivateKey.new_ec(:secp256r1)
+    pub = X509.PublicKey.derive(key)
+    cert = X509.Certificate.new(pub, "/CN=#{cn}", ca_cert, ca_key, template: :root_ca)
+    {cert, key}
+  end
+
   @doc "DER-encode a certificate."
   def der(cert), do: X509.Certificate.to_der(cert)
 

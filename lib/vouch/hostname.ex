@@ -3,7 +3,12 @@ defmodule Vouch.Hostname do
   Standalone hostname verification (Layer 2): does the leaf certificate actually
   identify the host we connected to? Checks the Subject Alternative Name (and
   legacy CN) against the expected hostname per RFC 6125, via
-  `:public_key.pkix_verify_hostname/2`.
+  `:public_key.pkix_verify_hostname/3`.
+
+  Wildcard SANs (e.g. `*.example.com`) are matched using OTP's HTTPS match
+  function, so a cert for `*.github.com` correctly identifies `api.github.com` —
+  without it, `pkix_verify_hostname` does a literal comparison and rejects every
+  wildcard cert on the public web.
 
   Usable on its own, no pipeline required.
   """
@@ -23,6 +28,9 @@ defmodule Vouch.Hostname do
   @spec matches?(binary(), String.t()) :: boolean()
   def matches?(cert_der, hostname) when is_binary(cert_der) and is_binary(hostname) do
     cert = X509.Certificate.from_der!(cert_der)
-    :public_key.pkix_verify_hostname(cert, [{:dns_id, String.to_charlist(hostname)}])
+
+    :public_key.pkix_verify_hostname(cert, [{:dns_id, String.to_charlist(hostname)}],
+      match_fun: :public_key.pkix_verify_hostname_match_fun(:https)
+    )
   end
 end

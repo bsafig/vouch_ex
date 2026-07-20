@@ -8,6 +8,13 @@ defmodule Vouch.ChainValidation do
   DER-encoded CA certificates) to validate against a custom root, e.g. a private
   CA or a test fixture.
 
+  The peer chain is ordered by following issuer→subject links before validation,
+  rather than assuming the server sent it leaf-first. Real servers (including
+  github.com and hex.pm) routinely send certificates out of order — TLS 1.3
+  dropped the ordering requirement — so a naive reverse would fail to find the
+  anchor. A self-signed root included in the chain is only trusted if it is also
+  present among the anchors.
+
   Usable on its own, no pipeline required.
   """
 
@@ -27,19 +34,59 @@ defmodule Vouch.ChainValidation do
 
   def validate(chain, opts) when is_list(chain) do
     anchors = trust_anchors(opts)
-    # pkix_path_validation wants the path ordered anchor-issued -> leaf.
-    path = Enum.reverse(chain)
-    top = hd(path)
+    # Order the chain leaf -> up by issuer links; the server may send it unsorted.
+    ordered = order_chain(chain)
+    top = List.last(ordered)
 
-    case find_anchor(anchors, top) do
-      nil ->
+    # pkix_path_validation wants the path ordered anchor-issued -> leaf, and the
+    # anchor supplied separately. If the chain bundled a self-signed root, only
+    # trust it when it is also an anchor, and validate the path below it.
+    {anchor, path} =
+      if self_signed?(top) do
+        {find_by_subject(anchors, subject_key(top)), ordered |> Enum.reverse() |> tl()}
+      else
+        {find_by_subject(anchors, issuer_key(top)), Enum.reverse(ordered)}
+      end
+
+    cond do
+      is_nil(anchor) ->
         {:error, :no_trust_anchor}
 
-      anchor ->
+      path == [] ->
+        {:error, :empty_chain}
+
+      true ->
         case :public_key.pkix_path_validation(anchor, path, []) do
           {:ok, _info} -> :ok
           {:error, {:bad_cert, reason}} -> {:error, {:bad_cert, reason}}
           {:error, reason} -> {:error, reason}
+        end
+    end
+  end
+
+  # Walk from the leaf (first cert) following each cert's issuer to the next
+  # cert's subject, producing a leaf-first path and stopping at a self-signed
+  # root or the topmost cert whose issuer isn't present in the bundle.
+  defp order_chain([leaf | _] = chain) do
+    by_subject = Map.new(chain, fn der -> {subject_key(der), der} end)
+    walk(leaf, by_subject, MapSet.new(), [])
+  end
+
+  defp walk(der, by_subject, seen, acc) do
+    key = subject_key(der)
+    issuer = issuer_key(der)
+
+    cond do
+      MapSet.member?(seen, key) ->
+        Enum.reverse([der | acc])
+
+      issuer == key ->
+        Enum.reverse([der | acc])
+
+      true ->
+        case Map.get(by_subject, issuer) do
+          nil -> Enum.reverse([der | acc])
+          next -> walk(next, by_subject, MapSet.put(seen, key), [der | acc])
         end
     end
   end
@@ -51,16 +98,17 @@ defmodule Vouch.ChainValidation do
     end
   end
 
-  defp find_anchor(anchors, top_der) do
-    issuer = top_der |> X509.Certificate.from_der!() |> X509.Certificate.issuer() |> normalize()
-
-    Enum.find(anchors, fn anchor ->
-      subject =
-        anchor |> X509.Certificate.from_der!() |> X509.Certificate.subject() |> normalize()
-
-      subject == issuer
-    end)
+  defp find_by_subject(anchors, key) do
+    Enum.find(anchors, fn anchor -> subject_key(anchor) == key end)
   end
+
+  defp self_signed?(der), do: subject_key(der) == issuer_key(der)
+
+  defp subject_key(der),
+    do: der |> X509.Certificate.from_der!() |> X509.Certificate.subject() |> normalize()
+
+  defp issuer_key(der),
+    do: der |> X509.Certificate.from_der!() |> X509.Certificate.issuer() |> normalize()
 
   defp normalize(rdn), do: :public_key.pkix_normalize_name(rdn)
 

@@ -20,4 +20,16 @@ defmodule Vouch.HostnameTest do
     refute Hostname.matches?(leaf, "evil.test")
     assert {:error, :hostname_mismatch} == Hostname.verify(leaf, "evil.test")
   end
+
+  test "matches a wildcard SAN one label deep (RFC 6125)" do
+    {ca, ca_key} = Certs.ca()
+    {leaf, _key} = Certs.leaf(ca, ca_key, ["*.example.test"])
+    leaf = Certs.der(leaf)
+
+    assert Hostname.matches?(leaf, "api.example.test")
+    # A wildcard covers exactly one left-most label — not the bare domain,
+    # and not two labels deep.
+    refute Hostname.matches?(leaf, "example.test")
+    refute Hostname.matches?(leaf, "a.b.example.test")
+  end
 end

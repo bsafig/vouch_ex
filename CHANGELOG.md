@@ -38,6 +38,15 @@ All notable changes to this project are documented here. The format is based on
     sign/verify round trips per algorithm.
 
 ### Fixed
+- `Vouch.Hostname` now matches wildcard SANs: it passes OTP's HTTPS match
+  function to `pkix_verify_hostname/3`, so a `*.github.com` cert correctly
+  identifies `api.github.com`. Previously every wildcard cert on the public web
+  was rejected.
+- `Vouch.ChainValidation` now orders the peer chain by issuer→subject links
+  instead of assuming it arrives leaf-first. Real servers (github.com, hex.pm)
+  send certificates out of order, which made validation fail with
+  `:no_trust_anchor` / `:invalid_issuer`; a bundled self-signed root is trusted
+  only when it is also an anchor.
 - `Vouch.Chain` now loads a check module before probing for `init/1`, so option
   defaults are applied even when the adapter has not been referenced yet.
 
