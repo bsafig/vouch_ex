@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **OCSP revocation with response caching (Layer 2)**:
+  - `Vouch.OCSP` — RFC 6960 client: builds OCSP requests, verifies signed
+    responses end to end (successful status, `BasicOCSPResponse` signature
+    against the issuer *or* an issuer-signed id-kp-OCSPSigning delegate, `CertID`
+    match, and `thisUpdate`/`nextUpdate` time window), extracts responder URLs
+    from the leaf's AIA extension, and best-effort fetches over HTTP.
+  - `Vouch.Cache.OCSPCache` — the skeleton is now a real ETS-backed, supervised
+    cache keyed by issuer+serial that honors each response's `nextUpdate` TTL,
+    sweeps expired rows, and does not cache inconclusive (`:unknown`) results.
+  - Adapter `Vouch.Checks.Transport.OCSP` and pipe API `Vouch.ocsp/2` (routes
+    through the cache by default; `soft_fail: true` by default, but a revoked
+    cert always halts).
+  - Offline tests using generated, CA-signed OCSP responses (good/revoked,
+    expired/not-yet-valid, wrong signer, `CertID` mismatch, delegated responder)
+    plus cache TTL/negative-caching behavior.
+
 - **Layer 3 (data integrity & attestation) implemented**:
   - `Vouch.Digest` — `Content-Digest` payload integrity (RFC 9530), compute and
     verify over SHA-256/SHA-512.

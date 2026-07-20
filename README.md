@@ -11,7 +11,8 @@ that halts the moment trust breaks, and tells you exactly which link failed.
 
 > ⚠️ **Status: pre-release (v0.1.0).** Layers 1–3 are implemented with offline
 > tests: reachability & health, secure transport / PKI, and data integrity &
-> attestation. OCSP revocation and CRL auto-fetch remain best-effort/planned —
+> attestation. Revocation covers both CRL and OCSP (with `nextUpdate`-honoring
+> response caching); over-the-network CRL/OCSP auto-fetch remains best-effort —
 > see the [Roadmap](#roadmap).
 
 ## Why
@@ -70,8 +71,23 @@ end
 |> Vouch.http_healthy(path: "/health")
 |> Vouch.tls_handshake()
 |> Vouch.pinning(spki: "sha256//abc...")
+|> Vouch.ocsp()                                  # not revoked (OCSP, cached)
 |> Vouch.report()
 #=> %Vouch.Report{verdict: :trusted, results: [...]}
+```
+
+### Revocation: CRL or OCSP, standalone or cached
+
+Both revocation cores work on a captured peer chain on their own. OCSP responses
+are validated end to end (signature, `CertID` match, time window) and cached
+until their `nextUpdate` by a supervised GenServer:
+
+```elixir
+{:ok, chain} = Vouch.TLS.peer_chain("example.com", 443)
+
+Vouch.Revocation.check(chain, crl_der: crl)          #=> {:ok, :good} | {:error, :revoked}
+Vouch.OCSP.check(chain, ocsp_response_der: stapled)  #=> {:ok, %{status: :good}} | {:error, :revoked}
+Vouch.Cache.OCSPCache.status(chain)                  #=> :good | :revoked | :unknown
 ```
 
 ### Layer 3: verifying the payload, not just the pipe
@@ -136,7 +152,7 @@ Vouch                     top-level API + pipe sugar
 ├── Vouch.Result/Report   structured per-check + overall verdicts
 ├── Vouch.Profile         `use`-macro DSL for named, reusable policies
 ├── functional cores (standalone): Vouch.{DNS,Reachability,HTTP,Retry,
-│     TLS,Pinning,Hostname,ChainValidation,Revocation,
+│     TLS,Pinning,Hostname,ChainValidation,Revocation,OCSP,
 │     Digest,Signature,Schema,Attestation}
 ├── Vouch.Checks.*        pipeline adapters (thin)
 └── Vouch.Cache.*         supervised OCSP/CRL caches
@@ -171,8 +187,8 @@ mix format
 | L2 | Hostname verification | ✅ implemented + tested |
 | L2 | Mutual TLS (mTLS) | ✅ implemented + tested |
 | L2 | Certificate revocation (CRL) | ✅ implemented + tested |
-| L2 | Revocation CRL auto-fetch (CDP) | 🚧 best-effort (network) |
-| L2 | OCSP revocation + response caching | ⬜ planned |
+| L2 | OCSP revocation + `nextUpdate` response caching | ✅ implemented + tested |
+| L2 | Revocation CRL/OCSP auto-fetch (CDP/AIA) | 🚧 best-effort (network) |
 | L3 | Content-Digest payload integrity (RFC 9530) | ✅ implemented + tested |
 | L3 | HTTP Message Signatures (RFC 9421) | ✅ implemented + tested |
 | L3 | Response schema validation | ✅ implemented + tested |

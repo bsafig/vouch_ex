@@ -89,6 +89,11 @@ defmodule Vouch do
   def revocation(%Context{} = ctx, opts \\ []),
     do: Chain.run(ctx, [{Vouch.Checks.Transport.Revocation, opts}])
 
+  @doc "Append an OCSP revocation check with response caching (Layer 2)."
+  @spec ocsp(Context.t(), keyword()) :: Context.t()
+  def ocsp(%Context{} = ctx, opts \\ []),
+    do: Chain.run(ctx, [{Vouch.Checks.Transport.OCSP, opts}])
+
   @doc "Attach a fetched response so Layer-3 checks can inspect it."
   @spec with_response(Context.t(), map()) :: Context.t()
   def with_response(%Context{} = ctx, response),
