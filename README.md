@@ -175,24 +175,8 @@ mix format
 
 ## Roadmap
 
-| Layer | Check | Status |
-|-------|-------|--------|
-| L1 | DNS resolution | ✅ implemented + tested |
-| L1 | TCP reachability | ✅ implemented + tested |
-| L1 | HTTP(S) health checks | ✅ implemented + tested |
-| L1 | Retry/backoff + timeouts | ✅ implemented + tested |
-| L2 | TLS handshake + full chain capture | ✅ implemented + tested |
-| L2 | Certificate/SPKI pinning | ✅ implemented + tested |
-| L2 | Full X.509 chain validation | ✅ implemented + tested |
-| L2 | Hostname verification | ✅ implemented + tested |
-| L2 | Mutual TLS (mTLS) | ✅ implemented + tested |
-| L2 | Certificate revocation (CRL) | ✅ implemented + tested |
-| L2 | OCSP revocation + `nextUpdate` response caching | ✅ implemented + tested |
-| L2 | Revocation CRL/OCSP auto-fetch (CDP/AIA) | 🚧 best-effort (network) |
-| L3 | Content-Digest payload integrity (RFC 9530) | ✅ implemented + tested |
-| L3 | HTTP Message Signatures (RFC 9421) | ✅ implemented + tested |
-| L3 | Response schema validation | ✅ implemented + tested |
-| L3 | Remote attestation hooks | ✅ implemented + tested |
+See [ROADMAP.md](ROADMAP.md) for the current implementation status of every
+check and the planned feature work.
 
 ## License
 
