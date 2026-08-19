@@ -15,7 +15,7 @@ defmodule Vouch.Checks.Integrity.Schema do
 
   @behaviour Vouch.Check
 
-  alias Vouch.{Context, Result}
+  alias Vouch.{Context, Error, Result}
 
   @impl true
   def init(opts) do
@@ -30,16 +30,24 @@ defmodule Vouch.Checks.Integrity.Schema do
       Context.pass(ctx, Result.ok(:schema, "body matches schema"))
     else
       {:error, :no_body} ->
-        Context.halt(ctx, Result.error(:schema, "no response body to validate"))
+        Context.halt(ctx, Result.from_error(:schema, Error.new(:no_body, check: :schema)))
 
       {:error, {:decode, reason}} ->
-        Context.halt(ctx, Result.error(:schema, "body is not valid JSON: #{inspect(reason)}"))
-
-      {:error, errors} when is_list(errors) ->
         Context.halt(
           ctx,
-          Result.error(:schema, "body failed schema validation", %{errors: errors})
+          Result.from_error(
+            :schema,
+            Error.new(:malformed,
+              check: :schema,
+              message: "body is not valid JSON",
+              remediation: "ensure the response body is well-formed JSON, or set `decode: false`",
+              meta: %{detail: reason}
+            )
+          )
         )
+
+      {:error, %Error{} = error} ->
+        Context.halt(ctx, Result.from_error(:schema, error))
     end
   end
 

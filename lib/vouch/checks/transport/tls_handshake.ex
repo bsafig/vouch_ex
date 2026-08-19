@@ -8,7 +8,7 @@ defmodule Vouch.Checks.Transport.TLSHandshake do
 
   @behaviour Vouch.Check
 
-  alias Vouch.{Context, Result}
+  alias Vouch.{Context, Error, Result}
 
   @impl true
   def init(opts), do: opts
@@ -21,8 +21,8 @@ defmodule Vouch.Checks.Transport.TLSHandshake do
         |> Context.put_peer_chain(chain)
         |> Context.pass(Result.ok(:tls_handshake, "handshake ok, #{length(chain)} cert(s)"))
 
-      {:error, reason} ->
-        Context.halt(ctx, Result.error(:tls_handshake, "handshake failed: #{inspect(reason)}"))
+      {:error, %Error{} = error} ->
+        Context.halt(ctx, Result.from_error(:tls_handshake, error))
     end
   end
 end

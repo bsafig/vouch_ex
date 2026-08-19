@@ -108,12 +108,12 @@ defmodule Vouch.Cache.OCSPCache do
         # Don't cache "unknown" — it usually means we couldn't reach the responder.
         :unknown
 
-      {:error, :revoked} ->
+      {:error, %Vouch.Error{reason: :revoked}} ->
         # Revocation is monotonic; cache it for the default window.
         cache(chain, opts, :revoked, nil)
         :revoked
 
-      {:error, _reason} ->
+      {:error, %Vouch.Error{}} ->
         :unknown
     end
   end

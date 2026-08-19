@@ -17,12 +17,12 @@ defmodule Vouch.ChainValidationTest do
   test "fails when no trust anchor matches", %{leaf: leaf} do
     {other_ca, _key} = Certs.ca("Other CA")
 
-    assert {:error, :no_trust_anchor} ==
+    assert {:error, %Vouch.Error{reason: :no_trust_anchor}} =
              ChainValidation.validate([leaf], trust_anchors: [Certs.der(other_ca)])
   end
 
   test "errors on an empty chain" do
-    assert {:error, :empty_chain} == ChainValidation.validate([])
+    assert {:error, %Vouch.Error{reason: :empty_chain}} = ChainValidation.validate([])
   end
 
   describe "out-of-order chains" do
@@ -51,7 +51,7 @@ defmodule Vouch.ChainValidationTest do
     test "does not trust a bundled root that isn't an anchor", ctx do
       {other_ca, _key} = Certs.ca("Other CA")
 
-      assert {:error, :no_trust_anchor} ==
+      assert {:error, %Vouch.Error{reason: :no_trust_anchor}} =
                ChainValidation.validate([ctx.leaf, ctx.inter, ctx.ca],
                  trust_anchors: [Certs.der(other_ca)]
                )

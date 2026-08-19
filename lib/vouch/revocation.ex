@@ -40,11 +40,11 @@ defmodule Vouch.Revocation do
     * `:timeout` — CRL fetch timeout in ms (default 5000)
 
   Returns `{:ok, :good}` (not revoked), `{:ok, :unknown}` (no issuer/CRL to
-  check against), or `{:error, :revoked | reason}`.
+  check against), or `{:error, %Vouch.Error{}}` (notably `reason: :revoked`).
   """
-  @spec check([binary()], keyword()) :: {:ok, status()} | {:error, :revoked | term()}
+  @spec check([binary()], keyword()) :: {:ok, status()} | {:error, Vouch.Error.t()}
   def check(chain, opts \\ [])
-  def check([], _opts), do: {:error, :empty_chain}
+  def check([], _opts), do: {:error, error(:empty_chain)}
 
   def check([leaf | rest], opts) do
     issuer = Keyword.get(opts, :issuer_der) || List.first(rest)
@@ -72,12 +72,12 @@ defmodule Vouch.Revocation do
     issuer = X509.Certificate.from_der!(issuer_der)
 
     cond do
-      not X509.CRL.valid?(crl, issuer) -> {:error, :crl_signature_invalid}
-      cert_serial(leaf_der) in revoked_serials(crl) -> {:error, :revoked}
+      not X509.CRL.valid?(crl, issuer) -> {:error, error(:crl_signature_invalid)}
+      cert_serial(leaf_der) in revoked_serials(crl) -> {:error, error(:revoked)}
       true -> {:ok, :good}
     end
   rescue
-    error -> {:error, error}
+    e -> {:error, error(:invalid_certificate, %{exception: e})}
   end
 
   defp revoked_serials(crl) do
@@ -95,10 +95,10 @@ defmodule Vouch.Revocation do
   defp fetch_crl(leaf_der, timeout) do
     case cdp_urls(leaf_der) do
       [url | _] -> http_get(url, timeout)
-      [] -> {:error, :no_crl_distribution_point}
+      [] -> {:error, error(:no_crl_distribution_point)}
     end
   rescue
-    error -> {:error, error}
+    e -> {:error, error(:crl_fetch_failed, %{exception: e})}
   end
 
   defp cdp_urls(leaf_der) do
@@ -127,9 +127,17 @@ defmodule Vouch.Revocation do
     case :httpc.request(:get, {String.to_charlist(url), []}, [{:timeout, timeout}],
            body_format: :binary
          ) do
-      {:ok, {{_v, 200, _r}, _headers, body}} -> {:ok, body}
-      {:ok, {{_v, status, _r}, _headers, _body}} -> {:error, {:crl_http_status, status}}
-      {:error, reason} -> {:error, reason}
+      {:ok, {{_v, 200, _r}, _headers, body}} ->
+        {:ok, body}
+
+      {:ok, {{_v, status, _r}, _headers, _body}} ->
+        {:error, error(:crl_fetch_failed, %{detail: {:http_status, status}})}
+
+      {:error, reason} ->
+        {:error, error(:crl_fetch_failed, %{detail: reason})}
     end
   end
+
+  defp error(reason, meta \\ %{}),
+    do: Vouch.Error.new(reason, check: :revocation, meta: meta)
 end

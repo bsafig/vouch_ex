@@ -26,11 +26,11 @@ defmodule Vouch.ChainValidation do
     * `:trust_anchors` — list of DER-encoded CA certs (default: CAStore bundle)
 
       Vouch.ChainValidation.validate([leaf_der, intermediate_der], trust_anchors: [ca_der])
-      #=> :ok | {:error, reason}
+      #=> :ok | {:error, %Vouch.Error{}}
   """
-  @spec validate([binary()], keyword()) :: :ok | {:error, term()}
+  @spec validate([binary()], keyword()) :: :ok | {:error, Vouch.Error.t()}
   def validate(chain, opts \\ [])
-  def validate([], _opts), do: {:error, :empty_chain}
+  def validate([], _opts), do: {:error, error(:empty_chain)}
 
   def validate(chain, opts) when is_list(chain) do
     anchors = trust_anchors(opts)
@@ -50,19 +50,22 @@ defmodule Vouch.ChainValidation do
 
     cond do
       is_nil(anchor) ->
-        {:error, :no_trust_anchor}
+        {:error, error(:no_trust_anchor)}
 
       path == [] ->
-        {:error, :empty_chain}
+        {:error, error(:empty_chain)}
 
       true ->
         case :public_key.pkix_path_validation(anchor, path, []) do
           {:ok, _info} -> :ok
-          {:error, {:bad_cert, reason}} -> {:error, {:bad_cert, reason}}
-          {:error, reason} -> {:error, reason}
+          {:error, {:bad_cert, reason}} -> {:error, error(:chain_invalid, %{detail: reason})}
+          {:error, reason} -> {:error, error(:chain_invalid, %{detail: reason})}
         end
     end
   end
+
+  defp error(reason, meta \\ %{}),
+    do: Vouch.Error.new(reason, check: :chain_validation, meta: meta)
 
   # Walk from the leaf (first cert) following each cert's issuer to the next
   # cert's subject, producing a leaf-first path and stopping at a self-signed

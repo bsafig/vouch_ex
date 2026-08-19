@@ -9,7 +9,7 @@ defmodule Vouch.Checks.Reachability.DNS do
 
   @behaviour Vouch.Check
 
-  alias Vouch.{Context, Result, Retry}
+  alias Vouch.{Context, Error, Result, Retry}
 
   @impl true
   def init(opts) do
@@ -33,8 +33,8 @@ defmodule Vouch.Checks.Reachability.DNS do
           Result.ok(:dns, "resolved to #{format(addresses)}", %{addresses: addresses})
         )
 
-      {:error, reason} ->
-        Context.halt(ctx, Result.error(:dns, "resolution failed: #{inspect(reason)}"))
+      {:error, %Error{} = error} ->
+        Context.halt(ctx, Result.from_error(:dns, error))
     end
   end
 

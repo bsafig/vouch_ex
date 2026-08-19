@@ -12,7 +12,7 @@ defmodule Vouch.Reachability do
       Vouch.Reachability.tcp("example.com", 443)
       #=> :ok
   """
-  @spec tcp(String.t(), :inet.port_number(), keyword()) :: :ok | {:error, term()}
+  @spec tcp(String.t(), :inet.port_number(), keyword()) :: :ok | {:error, Vouch.Error.t()}
   def tcp(host, port, opts \\ []) when is_binary(host) and is_integer(port) do
     timeout = Keyword.get(opts, :timeout, @default_timeout)
 
@@ -21,8 +21,14 @@ defmodule Vouch.Reachability do
         :gen_tcp.close(socket)
         :ok
 
+      {:error, :timeout} ->
+        {:error, error(:timeout, host, port, :timeout)}
+
       {:error, reason} ->
-        {:error, reason}
+        {:error, error(:unreachable, host, port, reason)}
     end
   end
+
+  defp error(reason, host, port, detail),
+    do: Vouch.Error.new(reason, check: :tcp, meta: %{host: host, port: port, detail: detail})
 end

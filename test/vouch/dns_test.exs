@@ -6,8 +6,7 @@ defmodule Vouch.DNSTest do
   doctest Vouch.DNS
 
   test "resolves localhost to at least one address" do
-    assert {:ok, addresses} = DNS.resolve("localhost")
-    assert addresses != []
+    assert {:ok, [_ | _] = addresses} = DNS.resolve("localhost")
     assert Enum.all?(addresses, &is_tuple/1)
   end
 

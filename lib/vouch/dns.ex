@@ -22,7 +22,7 @@ defmodule Vouch.DNS do
       iex> match?({:ok, [_ | _]}, Vouch.DNS.resolve("localhost"))
       true
   """
-  @spec resolve(String.t(), keyword()) :: {:ok, [:inet.ip_address()]} | {:error, term()}
+  @spec resolve(String.t(), keyword()) :: {:ok, [:inet.ip_address()]} | {:error, Vouch.Error.t()}
   def resolve(host, opts \\ []) when is_binary(host) do
     timeout = Keyword.get(opts, :timeout, @default_timeout)
     hostname = String.to_charlist(host)
@@ -37,8 +37,9 @@ defmodule Vouch.DNS do
       end)
 
     case resolved do
-      {:ok, []} -> {:error, :no_records}
-      other -> other
+      {:ok, []} -> {:error, Vouch.Error.new(:no_records, check: :dns, meta: %{host: host})}
+      {:ok, _} = ok -> ok
+      {:error, reason} -> {:error, Vouch.Error.new(reason, check: :dns, meta: %{host: host})}
     end
   end
 

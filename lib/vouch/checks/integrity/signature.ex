@@ -19,7 +19,7 @@ defmodule Vouch.Checks.Integrity.Signature do
 
   @behaviour Vouch.Check
 
-  alias Vouch.{Context, Result}
+  alias Vouch.{Context, Error, Result}
 
   @impl true
   def init(opts) do
@@ -35,11 +35,8 @@ defmodule Vouch.Checks.Integrity.Signature do
       :ok ->
         Context.pass(ctx, Result.ok(:signature, "message signature verified"))
 
-      {:error, reason} ->
-        Context.halt(
-          ctx,
-          Result.error(:signature, "signature verification failed: #{inspect(reason)}")
-        )
+      {:error, %Error{} = error} ->
+        Context.halt(ctx, Result.from_error(:signature, error))
     end
   end
 

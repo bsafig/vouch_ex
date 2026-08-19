@@ -21,9 +21,9 @@ defmodule Vouch.Pinning do
   single pin string or a list.
 
       Vouch.Pinning.verify(chain, spki: "sha256//abc...")
-      #=> :ok | {:error, :no_pin_match}
+      #=> :ok | {:error, %Vouch.Error{reason: :no_pin_match}}
   """
-  @spec verify([binary()], keyword()) :: :ok | {:error, :no_pin_match | term()}
+  @spec verify([binary()], keyword()) :: :ok | {:error, Vouch.Error.t()}
   def verify(chain, opts) when is_list(chain) do
     pins = opts |> Keyword.fetch!(:spki) |> List.wrap() |> MapSet.new()
 
@@ -35,11 +35,15 @@ defmodule Vouch.Pinning do
         end
       end)
 
-    if matched?, do: :ok, else: {:error, :no_pin_match}
+    if matched?,
+      do: :ok,
+      else:
+        {:error,
+         Vouch.Error.new(:no_pin_match, check: :pinning, meta: %{pins: MapSet.size(pins)})}
   end
 
   @doc "Compute the SPKI pin for a DER-encoded certificate."
-  @spec pin_for_cert(binary()) :: {:ok, pin()} | {:error, term()}
+  @spec pin_for_cert(binary()) :: {:ok, pin()} | {:error, Vouch.Error.t()}
   def pin_for_cert(cert_der) when is_binary(cert_der) do
     with {:ok, spki_der} <- spki_der(cert_der) do
       {:ok, pin_for_spki(spki_der)}
@@ -75,6 +79,6 @@ defmodule Vouch.Pinning do
 
     {:ok, spki}
   rescue
-    e -> {:error, e}
+    e -> {:error, Vouch.Error.new(:invalid_certificate, check: :pinning, meta: %{exception: e})}
   end
 end

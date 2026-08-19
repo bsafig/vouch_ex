@@ -16,7 +16,7 @@ defmodule Vouch.Checks.Integrity.Attestation do
 
   @behaviour Vouch.Check
 
-  alias Vouch.{Context, Result}
+  alias Vouch.{Context, Error, Result}
 
   @impl true
   def init(opts) do
@@ -35,8 +35,18 @@ defmodule Vouch.Checks.Integrity.Attestation do
         |> Context.assign(:attestation, claims)
         |> Context.pass(Result.ok(:attestation, "attestation verified", claims))
 
+      {:error, %Error{} = error} ->
+        Context.halt(ctx, Result.from_error(:attestation, error))
+
+      # A verifier's own error reason — wrap it so the report carries a stable code.
       {:error, reason} ->
-        Context.halt(ctx, Result.error(:attestation, "attestation failed: #{inspect(reason)}"))
+        Context.halt(
+          ctx,
+          Result.from_error(
+            :attestation,
+            Error.new(:attestation_error, check: :attestation, meta: %{detail: reason})
+          )
+        )
     end
   end
 end

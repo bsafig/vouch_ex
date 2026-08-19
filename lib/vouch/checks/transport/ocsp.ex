@@ -20,7 +20,7 @@ defmodule Vouch.Checks.Transport.OCSP do
 
   @behaviour Vouch.Check
 
-  alias Vouch.{Context, OCSP, Result}
+  alias Vouch.{Context, Error, OCSP, Result}
   alias Vouch.Cache.OCSPCache
 
   @impl true
@@ -38,7 +38,7 @@ defmodule Vouch.Checks.Transport.OCSP do
 
   @impl true
   def run(%Context{peer_chain: nil} = ctx, _opts) do
-    Context.halt(ctx, Result.error(:ocsp, "no peer chain; run tls_handshake first"))
+    Context.halt(ctx, Result.from_error(:ocsp, Error.new(:no_peer_chain, check: :ocsp)))
   end
 
   def run(%Context{peer_chain: chain} = ctx, opts) do
@@ -50,32 +50,45 @@ defmodule Vouch.Checks.Transport.OCSP do
       :good ->
         Context.pass(ctx, Result.ok(:ocsp, "certificate not revoked (OCSP)"))
 
-      :revoked ->
-        Context.halt(ctx, Result.error(:ocsp, "certificate REVOKED (OCSP)"))
+      # A revoked certificate always halts, regardless of :soft_fail.
+      {:revoked, error} ->
+        Context.halt(ctx, Result.from_error(:ocsp, error))
 
-      {:unknown, reason} ->
-        soft(ctx, soft_fail, "OCSP status unknown: #{reason}")
+      {:unknown, error} ->
+        soft(ctx, soft_fail, error)
     end
   end
 
-  # Normalize the cache and direct paths onto :good | :revoked | {:unknown, reason}.
+  # Normalize the cache and direct paths onto :good | {:revoked | :unknown, Error}.
   defp resolve(chain, true, core_opts) do
     case OCSPCache.status(chain, core_opts) do
-      :good -> :good
-      :revoked -> :revoked
-      :unknown -> {:unknown, "no conclusive response"}
+      :good ->
+        :good
+
+      :revoked ->
+        {:revoked, Error.new(:revoked, check: :ocsp)}
+
+      :unknown ->
+        {:unknown,
+         Error.new(:ocsp_fetch_failed,
+           check: :ocsp,
+           message: "OCSP status unknown: no conclusive response"
+         )}
     end
   end
 
   defp resolve(chain, false, core_opts) do
     case OCSP.check(chain, core_opts) do
       {:ok, %{status: :good}} -> :good
-      {:ok, %{status: :unknown}} -> {:unknown, "no issuer/responder"}
-      {:error, :revoked} -> :revoked
-      {:error, reason} -> {:unknown, inspect(reason)}
+      {:ok, %{status: :unknown}} -> {:unknown, Error.new(:no_ocsp_responder, check: :ocsp)}
+      {:error, %Error{reason: :revoked} = error} -> {:revoked, error}
+      {:error, %Error{} = error} -> {:unknown, error}
     end
   end
 
-  defp soft(ctx, true, message), do: Context.pass(ctx, Result.warn(:ocsp, message))
-  defp soft(ctx, false, message), do: Context.halt(ctx, Result.error(:ocsp, message))
+  defp soft(ctx, true, %Error{} = error),
+    do: Context.pass(ctx, Result.from_error(:ocsp, error, status: :warn))
+
+  defp soft(ctx, false, %Error{} = error),
+    do: Context.halt(ctx, Result.from_error(:ocsp, error))
 end

@@ -31,9 +31,10 @@ defmodule Vouch.OCSPTest do
     test "revoked status halts with :revoked", ctx do
       resp = Certs.ocsp_response(ctx.leaf, ctx.ca, ctx.ca_key, status: :revoked)
 
-      assert {:error, :revoked} = OCSP.verify_response(resp, ctx.leaf_der, ctx.ca_der)
+      assert {:error, %Vouch.Error{reason: :revoked}} =
+               OCSP.verify_response(resp, ctx.leaf_der, ctx.ca_der)
 
-      assert {:error, :revoked} =
+      assert {:error, %Vouch.Error{reason: :revoked}} =
                OCSP.check([ctx.leaf_der, ctx.ca_der], ocsp_response_der: resp)
     end
 
@@ -41,14 +42,15 @@ defmodule Vouch.OCSPTest do
       {_other_ca, other_key} = Certs.ca("Other CA")
       resp = Certs.ocsp_response(ctx.leaf, ctx.ca, ctx.ca_key, signer_key: other_key)
 
-      assert {:error, :ocsp_signature_invalid} =
+      assert {:error, %Vouch.Error{reason: :ocsp_signature_invalid}} =
                OCSP.verify_response(resp, ctx.leaf_der, ctx.ca_der)
     end
 
     test "rejects an unsuccessful top-level response", ctx do
       resp = Certs.ocsp_unsuccessful(:tryLater)
 
-      assert {:error, {:ocsp_response_status, :tryLater}} =
+      assert {:error,
+              %Vouch.Error{reason: :ocsp_response_unsuccessful, meta: %{detail: :tryLater}}} =
                OCSP.verify_response(resp, ctx.leaf_der, ctx.ca_der)
     end
 
@@ -61,7 +63,7 @@ defmodule Vouch.OCSPTest do
           next_update: past
         )
 
-      assert {:error, :ocsp_response_expired} =
+      assert {:error, %Vouch.Error{reason: :ocsp_response_expired}} =
                OCSP.verify_response(resp, ctx.leaf_der, ctx.ca_der)
     end
 
@@ -74,7 +76,7 @@ defmodule Vouch.OCSPTest do
           next_update: DateTime.add(future, 1, :day)
         )
 
-      assert {:error, :ocsp_not_yet_valid} =
+      assert {:error, %Vouch.Error{reason: :ocsp_not_yet_valid}} =
                OCSP.verify_response(resp, ctx.leaf_der, ctx.ca_der)
     end
 
@@ -92,7 +94,7 @@ defmodule Vouch.OCSPTest do
                  now: DateTime.add(base, 1, :hour)
                )
 
-      assert {:error, :ocsp_response_expired} =
+      assert {:error, %Vouch.Error{reason: :ocsp_response_expired}} =
                OCSP.verify_response(resp, ctx.leaf_der, ctx.ca_der,
                  now: DateTime.add(base, 2, :day)
                )
@@ -102,7 +104,7 @@ defmodule Vouch.OCSPTest do
       {other_leaf, _} = Certs.leaf(ctx.ca, ctx.ca_key, ["other.example"])
       resp = Certs.ocsp_response(other_leaf, ctx.ca, ctx.ca_key)
 
-      assert {:error, :ocsp_no_matching_cert} =
+      assert {:error, %Vouch.Error{reason: :ocsp_no_matching_cert}} =
                OCSP.verify_response(resp, ctx.leaf_der, ctx.ca_der)
     end
 
@@ -133,7 +135,7 @@ defmodule Vouch.OCSPTest do
           certs: [plain_leaf]
         )
 
-      assert {:error, :ocsp_no_valid_responder} =
+      assert {:error, %Vouch.Error{reason: :ocsp_no_valid_responder}} =
                OCSP.verify_response(resp, ctx.leaf_der, ctx.ca_der)
     end
   end

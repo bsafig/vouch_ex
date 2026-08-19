@@ -9,14 +9,17 @@ defmodule Vouch.Checks.Transport.ChainValidation do
 
   @behaviour Vouch.Check
 
-  alias Vouch.{Context, Result}
+  alias Vouch.{Context, Error, Result}
 
   @impl true
   def init(opts), do: Keyword.validate!(opts, trust_anchors: nil)
 
   @impl true
   def run(%Context{peer_chain: nil} = ctx, _opts) do
-    Context.halt(ctx, Result.error(:chain_validation, "no peer chain; run tls_handshake first"))
+    Context.halt(
+      ctx,
+      Result.from_error(:chain_validation, Error.new(:no_peer_chain, check: :chain_validation))
+    )
   end
 
   def run(%Context{peer_chain: chain} = ctx, opts) do
@@ -27,11 +30,8 @@ defmodule Vouch.Checks.Transport.ChainValidation do
       :ok ->
         Context.pass(ctx, Result.ok(:chain_validation, "chain validated to a trusted anchor"))
 
-      {:error, :no_trust_anchor} ->
-        Context.halt(ctx, Result.error(:chain_validation, "no trusted anchor for the chain"))
-
-      {:error, reason} ->
-        Context.halt(ctx, Result.error(:chain_validation, "invalid chain: #{inspect(reason)}"))
+      {:error, %Error{} = error} ->
+        Context.halt(ctx, Result.from_error(:chain_validation, error))
     end
   end
 end

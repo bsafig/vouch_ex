@@ -9,14 +9,14 @@ defmodule Vouch.Checks.Transport.Hostname do
 
   @behaviour Vouch.Check
 
-  alias Vouch.{Context, Result}
+  alias Vouch.{Context, Error, Result}
 
   @impl true
   def init(opts), do: Keyword.validate!(opts, hostname: nil)
 
   @impl true
   def run(%Context{peer_chain: nil} = ctx, _opts) do
-    Context.halt(ctx, Result.error(:hostname, "no peer chain; run tls_handshake first"))
+    Context.halt(ctx, Result.from_error(:hostname, Error.new(:no_peer_chain, check: :hostname)))
   end
 
   def run(%Context{peer_chain: [leaf | _], host: host} = ctx, opts) do
@@ -26,8 +26,8 @@ defmodule Vouch.Checks.Transport.Hostname do
       :ok ->
         Context.pass(ctx, Result.ok(:hostname, "certificate valid for #{hostname}"))
 
-      {:error, :hostname_mismatch} ->
-        Context.halt(ctx, Result.error(:hostname, "certificate not valid for #{hostname}"))
+      {:error, %Error{} = error} ->
+        Context.halt(ctx, Result.from_error(:hostname, error))
     end
   end
 end

@@ -14,7 +14,7 @@ defmodule Vouch.Checks.Integrity.Digest do
 
   @behaviour Vouch.Check
 
-  alias Vouch.{Context, Result}
+  alias Vouch.{Context, Error, Result}
 
   @impl true
   def init(opts), do: Keyword.validate!(opts, body: nil, content_digest: nil)
@@ -27,10 +27,20 @@ defmodule Vouch.Checks.Integrity.Digest do
 
     cond do
       is_nil(body) ->
-        Context.halt(ctx, Result.error(:digest, "no response body to verify"))
+        Context.halt(ctx, Result.from_error(:digest, Error.new(:no_body, check: :digest)))
 
       is_nil(header) ->
-        Context.halt(ctx, Result.error(:digest, "no Content-Digest header present"))
+        Context.halt(
+          ctx,
+          Result.from_error(
+            :digest,
+            Error.new(:malformed,
+              check: :digest,
+              message: "no Content-Digest header present",
+              remediation: "ensure the response carries a Content-Digest header (RFC 9530)"
+            )
+          )
+        )
 
       true ->
         verify(ctx, body, header)
@@ -42,11 +52,8 @@ defmodule Vouch.Checks.Integrity.Digest do
       :ok ->
         Context.pass(ctx, Result.ok(:digest, "body matches Content-Digest"))
 
-      {:error, :digest_mismatch} ->
-        Context.halt(ctx, Result.error(:digest, "body does not match Content-Digest"))
-
-      {:error, reason} ->
-        Context.halt(ctx, Result.error(:digest, "digest check failed: #{inspect(reason)}"))
+      {:error, %Error{} = error} ->
+        Context.halt(ctx, Result.from_error(:digest, error))
     end
   end
 

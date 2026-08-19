@@ -110,11 +110,12 @@ defmodule Vouch.OCSP do
     * `:now` — `DateTime` used for the validity window (default `DateTime.utc_now/0`)
 
   Returns `{:ok, outcome}` where `outcome.status` is `:good` (not revoked) or
-  `:unknown` (no issuer/responder to ask), or `{:error, :revoked | reason}`.
+  `:unknown` (no issuer/responder to ask), or `{:error, %Vouch.Error{}}` (notably
+  `reason: :revoked`).
   """
-  @spec check([binary()], keyword()) :: {:ok, outcome()} | {:error, :revoked | term()}
+  @spec check([binary()], keyword()) :: {:ok, outcome()} | {:error, Vouch.Error.t()}
   def check(chain, opts \\ [])
-  def check([], _opts), do: {:error, :empty_chain}
+  def check([], _opts), do: {:error, error(:empty_chain)}
 
   def check([leaf | rest], opts) do
     issuer = Keyword.get(opts, :issuer_der) || List.first(rest)
@@ -127,6 +128,7 @@ defmodule Vouch.OCSP do
         with {:ok, response_der} <- response_der(leaf, issuer, opts) do
           verify_response(response_der, leaf, issuer, opts)
         end
+        |> normalize()
     end
   end
 
@@ -136,7 +138,8 @@ defmodule Vouch.OCSP do
   The request carries a single `CertID` (SHA-1 issuer name/key hashes plus the
   leaf serial), the shape a responder expects.
   """
-  @spec build_request(binary(), binary(), keyword()) :: {:ok, binary()} | {:error, term()}
+  @spec build_request(binary(), binary(), keyword()) ::
+          {:ok, binary()} | {:error, Vouch.Error.t()}
   def build_request(leaf_der, issuer_der, _opts \\ []) do
     {name_der, key_bits} = issuer_identity(issuer_der)
     serial = cert_serial(leaf_der)
@@ -158,19 +161,19 @@ defmodule Vouch.OCSP do
 
     {:ok, der}
   rescue
-    error -> {:error, error}
+    e -> {:error, error(:ocsp_bad_response, %{exception: e})}
   end
 
   @doc """
   Verify a DER-encoded OCSP `response_der` for `leaf_der` issued by `issuer_der`.
 
   See `check/2` for the accepted `opts` (`:now` is the relevant one here). Returns
-  `{:ok, outcome}` or `{:error, :revoked | reason}`.
+  `{:ok, outcome}` or `{:error, %Vouch.Error{}}`.
   """
   @spec verify_response(binary(), binary(), binary(), keyword()) ::
-          {:ok, outcome()} | {:error, :revoked | term()}
+          {:ok, outcome()} | {:error, Vouch.Error.t()}
   def verify_response(response_der, leaf_der, issuer_der, opts \\ []) do
-    now = Keyword.get(opts, :now) || DateTime.utc_now()
+    now = Vouch.Clock.now(opts)
 
     with {:ok, basic} <- to_basic(response_der),
          :ok <- verify_signature(basic, issuer_der),
@@ -178,6 +181,7 @@ defmodule Vouch.OCSP do
          {:ok, this_update, next_update} <- validity(single, now) do
       evaluate_status(single, this_update, next_update)
     end
+    |> normalize()
   end
 
   @doc """
@@ -486,4 +490,47 @@ defmodule Vouch.OCSP do
   end
 
   defp to_int(bin), do: String.to_integer(bin)
+
+  # --- error normalization: raw internal reasons -> %Vouch.Error{} ----------
+
+  defp normalize({:ok, _} = ok), do: ok
+  defp normalize({:error, %Vouch.Error{} = error}), do: {:error, error}
+  defp normalize({:error, reason}), do: {:error, map_error(reason)}
+
+  defp map_error(:empty_chain), do: error(:empty_chain)
+  defp map_error(:revoked), do: error(:revoked)
+  defp map_error(:ocsp_signature_invalid), do: error(:ocsp_signature_invalid)
+  defp map_error(:ocsp_no_matching_cert), do: error(:ocsp_no_matching_cert)
+  defp map_error(:ocsp_no_valid_responder), do: error(:ocsp_no_valid_responder)
+  defp map_error(:ocsp_not_yet_valid), do: error(:ocsp_not_yet_valid)
+  defp map_error(:ocsp_response_expired), do: error(:ocsp_response_expired)
+  defp map_error(:no_ocsp_responder), do: error(:no_ocsp_responder)
+
+  defp map_error(:ocsp_bad_this_update),
+    do: error(:ocsp_bad_response, %{detail: :bad_this_update})
+
+  defp map_error(:ocsp_no_response_bytes),
+    do: error(:ocsp_bad_response, %{detail: :no_response_bytes})
+
+  defp map_error({:ocsp_response_status, status}),
+    do: error(:ocsp_response_unsuccessful, %{detail: status})
+
+  defp map_error({:ocsp_response_type, type}),
+    do: error(:ocsp_bad_response, %{detail: {:response_type, type}})
+
+  defp map_error({:ocsp_http_status, status}),
+    do: error(:ocsp_fetch_failed, %{detail: {:http_status, status}})
+
+  defp map_error({:unsupported_signature_alg, alg}),
+    do: error(:unsupported_algorithm, %{detail: alg})
+
+  defp map_error({:unsupported_hash_alg, alg}),
+    do: error(:unsupported_algorithm, %{detail: alg})
+
+  defp map_error(%{__exception__: true} = exception),
+    do: error(:ocsp_bad_response, %{exception: exception})
+
+  defp map_error(other), do: error(:ocsp_fetch_failed, %{detail: other})
+
+  defp error(reason, meta \\ %{}), do: Vouch.Error.new(reason, check: :ocsp, meta: meta)
 end

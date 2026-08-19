@@ -14,7 +14,7 @@ defmodule Vouch.Checks.Transport.Revocation do
 
   @behaviour Vouch.Check
 
-  alias Vouch.{Context, Result}
+  alias Vouch.{Context, Error, Result}
 
   @impl true
   def init(opts),
@@ -22,7 +22,10 @@ defmodule Vouch.Checks.Transport.Revocation do
 
   @impl true
   def run(%Context{peer_chain: nil} = ctx, _opts) do
-    Context.halt(ctx, Result.error(:revocation, "no peer chain; run tls_handshake first"))
+    Context.halt(
+      ctx,
+      Result.from_error(:revocation, Error.new(:no_peer_chain, check: :revocation))
+    )
   end
 
   def run(%Context{peer_chain: chain} = ctx, opts) do
@@ -34,16 +37,27 @@ defmodule Vouch.Checks.Transport.Revocation do
         Context.pass(ctx, Result.ok(:revocation, "certificate not revoked"))
 
       {:ok, :unknown} ->
-        soft(ctx, soft_fail, "revocation status unknown (no issuer/CRL)")
+        soft(
+          ctx,
+          soft_fail,
+          Error.new(:no_crl_distribution_point,
+            check: :revocation,
+            message: "revocation status unknown (no issuer or CRL to check against)"
+          )
+        )
 
-      {:error, :revoked} ->
-        Context.halt(ctx, Result.error(:revocation, "certificate REVOKED"))
+      # A revoked certificate always halts, regardless of :soft_fail.
+      {:error, %Error{reason: :revoked} = error} ->
+        Context.halt(ctx, Result.from_error(:revocation, error))
 
-      {:error, reason} ->
-        soft(ctx, soft_fail, "revocation check failed: #{inspect(reason)}")
+      {:error, %Error{} = error} ->
+        soft(ctx, soft_fail, error)
     end
   end
 
-  defp soft(ctx, true, message), do: Context.pass(ctx, Result.warn(:revocation, message))
-  defp soft(ctx, false, message), do: Context.halt(ctx, Result.error(:revocation, message))
+  defp soft(ctx, true, %Error{} = error),
+    do: Context.pass(ctx, Result.from_error(:revocation, error, status: :warn))
+
+  defp soft(ctx, false, %Error{} = error),
+    do: Context.halt(ctx, Result.from_error(:revocation, error))
 end

@@ -9,7 +9,7 @@ defmodule Vouch.Checks.Reachability.HTTPHealth do
 
   @behaviour Vouch.Check
 
-  alias Vouch.{Context, Result, Retry}
+  alias Vouch.{Context, Error, Result, Retry}
 
   @impl true
   def init(opts) do
@@ -40,11 +40,18 @@ defmodule Vouch.Checks.Reachability.HTTPHealth do
       {:ok, %{status: status, healthy?: false}} ->
         Context.halt(
           ctx,
-          Result.error(:http_health, "unhealthy status HTTP #{status}", %{status: status})
+          Result.from_error(
+            :http_health,
+            Error.new(:unhealthy,
+              check: :http_health,
+              message: "unhealthy status HTTP #{status}",
+              meta: %{status: status}
+            )
+          )
         )
 
-      {:error, reason} ->
-        Context.halt(ctx, Result.error(:http_health, "request failed: #{inspect(reason)}"))
+      {:error, %Error{} = error} ->
+        Context.halt(ctx, Result.from_error(:http_health, error))
     end
   end
 end

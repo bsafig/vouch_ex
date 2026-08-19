@@ -32,7 +32,7 @@ defmodule Vouch.HTTP do
     * `:expected_status` — a `Range` or list of acceptable statuses (default `200..399`)
     * `:transport_opts` — extra options for Mint's transport (e.g. TLS options)
   """
-  @spec health(String.t(), keyword()) :: {:ok, health()} | {:error, term()}
+  @spec health(String.t(), keyword()) :: {:ok, health()} | {:error, Vouch.Error.t()}
   def health(host, opts \\ []) when is_binary(host) do
     scheme = Keyword.get(opts, :scheme, :https)
     port = Keyword.get(opts, :port, default_port(scheme))
@@ -42,8 +42,19 @@ defmodule Vouch.HTTP do
     expected = Keyword.get(opts, :expected_status, @default_expected)
     transport_opts = Keyword.merge([timeout: timeout], Keyword.get(opts, :transport_opts, []))
 
-    with {:ok, status} <- request(scheme, host, port, method, path, timeout, transport_opts) do
-      {:ok, %{status: status, healthy?: acceptable?(status, expected)}}
+    case request(scheme, host, port, method, path, timeout, transport_opts) do
+      {:ok, status} ->
+        {:ok, %{status: status, healthy?: acceptable?(status, expected)}}
+
+      {:error, :timeout} ->
+        {:error, Vouch.Error.new(:timeout, check: :http, meta: %{host: host, port: port})}
+
+      {:error, reason} ->
+        {:error,
+         Vouch.Error.new(:unreachable,
+           check: :http,
+           meta: %{host: host, port: port, detail: reason}
+         )}
     end
   end
 

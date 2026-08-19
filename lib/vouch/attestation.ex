@@ -15,6 +15,11 @@ defmodule Vouch.Attestation do
   where `result` is `:ok`, `{:ok, claims}`, or `{:error, reason}`. A bare `:ok`
   is normalized to `{:ok, %{}}`.
 
+  A verifier's own `{:error, reason}` is returned *verbatim* — attestation formats
+  define their own error vocabularies, so Vouch does not reinterpret them. Vouch's
+  own failures (no/invalid verifier, a raising verifier) use `%Vouch.Error{}` like
+  every other core.
+
       Vouch.Attestation.verify(quote_bytes, verifier: MyApp.NitroVerifier)
       #=> {:ok, %{pcrs: %{...}}}
   """
@@ -52,7 +57,8 @@ defmodule Vouch.Attestation do
     |> normalize()
   end
 
-  defp dispatch(nil, _evidence, _opts), do: {:error, :no_verifier}
+  defp dispatch(nil, _evidence, _opts),
+    do: {:error, Vouch.Error.new(:no_verifier, check: :attestation)}
 
   defp dispatch(fun, evidence, _opts) when is_function(fun, 1),
     do: safely(fn -> fun.(evidence) end)
@@ -64,18 +70,27 @@ defmodule Vouch.Attestation do
     if Code.ensure_loaded?(module) and function_exported?(module, :verify, 2) do
       safely(fn -> module.verify(evidence, opts) end)
     else
-      {:error, {:invalid_verifier, module}}
+      {:error, Vouch.Error.new(:invalid_verifier, check: :attestation, meta: %{module: module})}
     end
   end
 
   defp safely(fun) do
     fun.()
   rescue
-    e -> {:error, e}
+    e -> {:error, Vouch.Error.new(:attestation_error, check: :attestation, meta: %{exception: e})}
   end
 
+  # A verifier's own {:error, reason} passes through verbatim; only a non-conforming
+  # return value becomes a Vouch error.
   defp normalize(:ok), do: {:ok, %{}}
   defp normalize({:ok, claims}) when is_map(claims), do: {:ok, claims}
   defp normalize({:error, _} = error), do: error
-  defp normalize(other), do: {:error, {:invalid_result, other}}
+
+  defp normalize(other),
+    do:
+      {:error,
+       Vouch.Error.new(:attestation_error,
+         check: :attestation,
+         meta: %{detail: {:invalid_result, other}}
+       )}
 end

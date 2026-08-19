@@ -50,7 +50,8 @@ defmodule Vouch.PinningTest do
     end
 
     test "rejects a chain with no matching pin", %{der: der} do
-      assert {:error, :no_pin_match} == Pinning.verify([der], spki: "sha256//nope")
+      assert {:error, %Vouch.Error{reason: :no_pin_match}} =
+               Pinning.verify([der], spki: "sha256//nope")
     end
   end
 end

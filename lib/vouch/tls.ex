@@ -25,9 +25,12 @@ defmodule Vouch.TLS do
     * `:ssl_opts` — extra options merged into `:ssl.connect/4`
   """
   @spec handshake(String.t(), :inet.port_number(), keyword()) ::
-          {:ok, :ssl.sslsocket()} | {:error, term()}
+          {:ok, :ssl.sslsocket()} | {:error, Vouch.Error.t()}
   def handshake(host, port, opts \\ []) when is_binary(host) and is_integer(port) do
-    connect(host, port, opts, verify: Keyword.get(opts, :verify, :verify_peer))
+    case connect(host, port, opts, verify: Keyword.get(opts, :verify, :verify_peer)) do
+      {:ok, socket} -> {:ok, socket}
+      {:error, reason} -> {:error, handshake_error(host, port, reason)}
+    end
   end
 
   @doc """
@@ -39,7 +42,7 @@ defmodule Vouch.TLS do
   accepted here and validated by `Vouch.ChainValidation`/`Vouch.Hostname`.
   """
   @spec peer_chain(String.t(), :inet.port_number(), keyword()) ::
-          {:ok, [binary()]} | {:error, term()}
+          {:ok, [binary()]} | {:error, Vouch.Error.t()}
   def peer_chain(host, port, opts \\ []) when is_binary(host) and is_integer(port) do
     {:ok, collector} = Agent.start_link(fn -> [] end)
 
@@ -53,7 +56,7 @@ defmodule Vouch.TLS do
           {:ok, order_chain(leaf, collected(collector))}
 
         {:error, reason} ->
-          {:error, reason}
+          {:error, handshake_error(host, port, reason)}
       end
     after
       Agent.stop(collector)
@@ -61,6 +64,13 @@ defmodule Vouch.TLS do
   end
 
   # --- internals ---
+
+  defp handshake_error(host, port, reason) do
+    Vouch.Error.new(:tls_handshake_failed,
+      check: :tls_handshake,
+      meta: %{host: host, port: port, detail: reason}
+    )
+  end
 
   defp connect(host, port, opts, extra) do
     timeout = Keyword.get(opts, :timeout, @default_timeout)

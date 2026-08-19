@@ -70,9 +70,9 @@ defmodule Vouch.Signature do
       the sole label)
     * `:algorithm` — override the algorithm rather than read `alg`
 
-  Returns `:ok` or `{:error, reason}`.
+  Returns `:ok` or `{:error, %Vouch.Error{}}`.
   """
-  @spec verify(message(), keyword()) :: :ok | {:error, term()}
+  @spec verify(message(), keyword()) :: :ok | {:error, Vouch.Error.t()}
   def verify(message, opts) when is_map(message) do
     headers = normalize_headers(message[:headers] || [])
     sig_input = opts[:signature_input] || header_value(headers, "signature-input")
@@ -86,6 +86,7 @@ defmodule Vouch.Signature do
          {:ok, base} <- build_base(message, headers, raw_params) do
       do_verify(alg, base, sig_bytes, key)
     end
+    |> normalize()
   end
 
   @doc """
@@ -93,13 +94,14 @@ defmodule Vouch.Signature do
   value. Useful on its own for debugging and interop testing.
   """
   @spec signature_base(message(), String.t(), String.t() | nil) ::
-          {:ok, String.t()} | {:error, term()}
+          {:ok, String.t()} | {:error, Vouch.Error.t()}
   def signature_base(message, signature_input, label \\ nil) do
     headers = normalize_headers(message[:headers] || [])
 
     with {:ok, _label, raw_params} <- pick(signature_input, label, "signature-input") do
       build_base(message, headers, raw_params)
     end
+    |> normalize()
   end
 
   @doc """
@@ -115,7 +117,8 @@ defmodule Vouch.Signature do
     * `:created` — unix-second timestamp to emit as the `created` parameter
     * `:keyid` — key identifier to emit as the `keyid` parameter
   """
-  @spec sign(message(), keyword()) :: {:ok, %{String.t() => String.t()}} | {:error, term()}
+  @spec sign(message(), keyword()) ::
+          {:ok, %{String.t() => String.t()}} | {:error, Vouch.Error.t()}
   def sign(message, opts) when is_map(message) do
     headers = normalize_headers(message[:headers] || [])
     alg = Keyword.fetch!(opts, :algorithm)
@@ -133,6 +136,7 @@ defmodule Vouch.Signature do
          "signature" => "#{label}=:#{Base.encode64(sig)}:"
        }}
     end
+    |> normalize()
   end
 
   # --- signature base construction -----------------------------------------
@@ -566,4 +570,50 @@ defmodule Vouch.Signature do
   end
 
   defp constant_time_equal?(_a, _b), do: false
+
+  # --- error normalization: raw internal reasons -> %Vouch.Error{} ----------
+
+  defp normalize(:ok), do: :ok
+  defp normalize({:ok, _} = ok), do: ok
+  defp normalize({:error, %Vouch.Error{} = error}), do: {:error, error}
+  defp normalize({:error, reason}), do: {:error, map_error(reason)}
+
+  defp map_error(:missing_key), do: error(:missing_key)
+  defp map_error(:signature_invalid), do: error(:signature_invalid)
+  defp map_error(:algorithm_unspecified), do: error(:algorithm_unspecified)
+  defp map_error(:malformed_signature), do: error(:malformed_signature)
+  defp map_error(:malformed_signature_input), do: error(:malformed_signature_input)
+
+  defp map_error({:missing_component, name}),
+    do: error(:missing_component, %{detail: name})
+
+  defp map_error({:unsupported_algorithm, name}),
+    do: error(:unsupported_algorithm, %{detail: name})
+
+  defp map_error({:missing_header, which}), do: error(:missing_header, %{detail: which})
+
+  defp map_error({:ambiguous_label, which, labels}),
+    do: error(:ambiguous_label, %{detail: which, labels: labels})
+
+  defp map_error({:label_not_found, which, wanted}),
+    do: error(:label_not_found, %{detail: which, label: wanted})
+
+  defp map_error({:unsupported_transform, name, unsupported}),
+    do: error(:unsupported_transform, %{detail: name, transforms: unsupported})
+
+  defp map_error({:unsupported_component, name}),
+    do: error(:unsupported_component, %{detail: name})
+
+  defp map_error({:missing_query_param, name}),
+    do: error(:missing_query_param, %{detail: name})
+
+  defp map_error({:malformed_component, member}),
+    do: error(:malformed_component, %{detail: member})
+
+  defp map_error(%{__exception__: true} = exception),
+    do: error(:signature_invalid, %{exception: exception})
+
+  defp map_error(other), do: error(:signature_invalid, %{detail: other})
+
+  defp error(reason, meta \\ %{}), do: Vouch.Error.new(reason, check: :signature, meta: meta)
 end

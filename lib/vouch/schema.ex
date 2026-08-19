@@ -29,14 +29,17 @@ defmodule Vouch.Schema do
   @doc """
   Validate `data` against `schema`.
 
-  Returns `:ok`, or `{:error, errors}` where `errors` is a list of
-  `{path, reason}` tuples pinpointing every mismatch.
+  Returns `:ok`, or `{:error, %Vouch.Error{reason: :schema_mismatch}}` whose
+  `meta.errors` is a list of `{path, reason}` tuples pinpointing every mismatch.
   """
-  @spec validate(term(), schema()) :: :ok | {:error, [error()]}
+  @spec validate(term(), schema()) :: :ok | {:error, Vouch.Error.t()}
   def validate(data, schema) do
     case check(data, schema, "$") do
-      [] -> :ok
-      errors -> {:error, errors}
+      [] ->
+        :ok
+
+      errors ->
+        {:error, Vouch.Error.new(:schema_mismatch, check: :schema, meta: %{errors: errors})}
     end
   end
 

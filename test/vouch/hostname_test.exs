@@ -18,7 +18,7 @@ defmodule Vouch.HostnameTest do
 
   test "rejects a non-matching name", %{leaf: leaf} do
     refute Hostname.matches?(leaf, "evil.test")
-    assert {:error, :hostname_mismatch} == Hostname.verify(leaf, "evil.test")
+    assert {:error, %Vouch.Error{reason: :hostname_mismatch}} = Hostname.verify(leaf, "evil.test")
   end
 
   test "matches a wildcard SAN one label deep (RFC 6125)" do

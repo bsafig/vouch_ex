@@ -41,11 +41,17 @@ defmodule Vouch.Digest do
   algorithms are ignored. At least one recognized algorithm must be present.
 
       Vouch.Digest.verify(body, "sha-256=:...:")
-      #=> :ok | {:error, :digest_mismatch}
+      #=> :ok | {:error, %Vouch.Error{reason: :digest_mismatch}}
   """
-  @spec verify(binary(), String.t()) ::
-          :ok | {:error, :digest_mismatch | :unsupported_algorithm | :malformed}
+  @spec verify(binary(), String.t()) :: :ok | {:error, Vouch.Error.t()}
   def verify(body, header) when is_binary(body) and is_binary(header) do
+    case do_verify(body, header) do
+      :ok -> :ok
+      {:error, reason} -> {:error, Vouch.Error.new(reason, check: :digest)}
+    end
+  end
+
+  defp do_verify(body, header) do
     with {:ok, entries} <- parse(header) do
       recognized = Enum.filter(entries, fn {algo, _} -> Map.has_key?(@algorithms, algo) end)
 

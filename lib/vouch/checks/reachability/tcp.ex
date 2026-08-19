@@ -9,7 +9,7 @@ defmodule Vouch.Checks.Reachability.TCP do
 
   @behaviour Vouch.Check
 
-  alias Vouch.{Context, Result, Retry}
+  alias Vouch.{Context, Error, Result, Retry}
 
   @impl true
   def init(opts) do
@@ -28,8 +28,8 @@ defmodule Vouch.Checks.Reachability.TCP do
       :ok ->
         Context.pass(ctx, Result.ok(:tcp, "reachable at #{host}:#{port}"))
 
-      {:error, reason} ->
-        Context.halt(ctx, Result.error(:tcp, "unreachable: #{inspect(reason)}"))
+      {:error, %Error{} = error} ->
+        Context.halt(ctx, Result.from_error(:tcp, error))
     end
   end
 end

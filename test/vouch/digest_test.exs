@@ -30,7 +30,7 @@ defmodule Vouch.DigestTest do
 
     test "rejects a tampered body" do
       header = Digest.content_digest("original", [:sha256])
-      assert {:error, :digest_mismatch} == Digest.verify("tampered", header)
+      assert {:error, %Vouch.Error{reason: :digest_mismatch}} = Digest.verify("tampered", header)
     end
 
     test "ignores unknown algorithms but still checks known ones" do
@@ -41,11 +41,13 @@ defmodule Vouch.DigestTest do
     end
 
     test "errors when no recognized algorithm is present" do
-      assert {:error, :unsupported_algorithm} == Digest.verify("data", "md5=:AAAA:")
+      assert {:error, %Vouch.Error{reason: :unsupported_algorithm}} =
+               Digest.verify("data", "md5=:AAAA:")
     end
 
     test "errors on a malformed header" do
-      assert {:error, :malformed} == Digest.verify("data", "sha-256=not-a-byte-seq")
+      assert {:error, %Vouch.Error{reason: :malformed}} =
+               Digest.verify("data", "sha-256=not-a-byte-seq")
     end
   end
 end

@@ -39,16 +39,16 @@ defmodule Vouch.AttestationTest do
   end
 
   test "errors when no verifier is configured" do
-    assert {:error, :no_verifier} == Attestation.verify("e", [])
+    assert {:error, %Vouch.Error{reason: :no_verifier}} = Attestation.verify("e", [])
   end
 
   test "errors on an invalid verifier module" do
-    assert {:error, {:invalid_verifier, NotAModule}} =
+    assert {:error, %Vouch.Error{reason: :invalid_verifier, meta: %{module: NotAModule}}} =
              Attestation.verify("e", verifier: NotAModule)
   end
 
   test "captures a raising verifier as an error" do
-    assert {:error, %RuntimeError{}} =
+    assert {:error, %Vouch.Error{reason: :attestation_error, meta: %{exception: %RuntimeError{}}}} =
              Attestation.verify("e", verifier: fn _ -> raise "boom" end)
   end
 end

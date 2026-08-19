@@ -51,7 +51,7 @@ defmodule Vouch.SignatureTest do
     test "reports a missing component" do
       sig_input = ~s[s=("content-type")]
 
-      assert {:error, {:missing_component, "content-type"}} =
+      assert {:error, %Vouch.Error{reason: :missing_component, meta: %{detail: "content-type"}}} =
                Signature.signature_base(%{headers: []}, sig_input)
     end
   end
@@ -133,16 +133,21 @@ defmodule Vouch.SignatureTest do
 
     test "rejects a tampered covered component", %{signed: signed, pub: pub} do
       tampered = %{signed | path: "/evil"}
-      assert {:error, :signature_invalid} == Signature.verify(tampered, key: pub)
+
+      assert {:error, %Vouch.Error{reason: :signature_invalid}} =
+               Signature.verify(tampered, key: pub)
     end
 
     test "rejects a signature verified with the wrong key", %{signed: signed} do
       {other_pub, _} = :crypto.generate_key(:eddsa, :ed25519)
-      assert {:error, :signature_invalid} == Signature.verify(signed, key: other_pub)
+
+      assert {:error, %Vouch.Error{reason: :signature_invalid}} =
+               Signature.verify(signed, key: other_pub)
     end
 
     test "reports a missing key" do
-      assert {:error, :missing_key} == Signature.verify(request_message(), [])
+      assert {:error, %Vouch.Error{reason: :missing_key}} =
+               Signature.verify(request_message(), [])
     end
   end
 end

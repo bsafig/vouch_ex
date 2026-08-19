@@ -17,11 +17,18 @@ defmodule Vouch.Hostname do
   Verify that `cert_der` (a DER-encoded leaf certificate) is valid for `hostname`.
 
       Vouch.Hostname.verify(leaf_der, "example.com")
-      #=> :ok | {:error, :hostname_mismatch}
+      #=> :ok | {:error, %Vouch.Error{reason: :hostname_mismatch}}
   """
-  @spec verify(binary(), String.t()) :: :ok | {:error, :hostname_mismatch}
+  @spec verify(binary(), String.t()) :: :ok | {:error, Vouch.Error.t()}
   def verify(cert_der, hostname) when is_binary(cert_der) and is_binary(hostname) do
-    if matches?(cert_der, hostname), do: :ok, else: {:error, :hostname_mismatch}
+    if matches?(cert_der, hostname) do
+      :ok
+    else
+      {:error, Vouch.Error.new(:hostname_mismatch, check: :hostname, meta: %{hostname: hostname})}
+    end
+  rescue
+    e ->
+      {:error, Vouch.Error.new(:invalid_certificate, check: :hostname, meta: %{exception: e})}
   end
 
   @doc "Return true when `cert_der` is valid for `hostname`."
