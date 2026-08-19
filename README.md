@@ -15,6 +15,10 @@ that halts the moment trust breaks, and tells you exactly which link failed.
 > response caching); over-the-network CRL/OCSP auto-fetch remains best-effort —
 > see the [Roadmap](#roadmap).
 
+> **Scope:** the near-term focus is *trust-checking*. Pure network diagnostics
+> (latency, traceroute, DNS-record inspection) are a deliberate later phase — see
+> the [Roadmap](ROADMAP.md).
+
 ## Why
 
 No language ecosystem ships a single, composable library that chains all the
@@ -22,6 +26,11 @@ layers of connection trust — they exist only as disconnected, single-purpose
 tools. Elixir has strong primitives (`:ssl`, `:public_key`, `x509`, `castore`)
 but no composable trust layer, and a proven appetite for TLS-trust tooling.
 Vouch fills that gap.
+
+It's built for *other developers* to pull into their own code: cherry-pick a
+single core (`Vouch.TLS`, `Vouch.Pinning`, `Vouch.OCSP`) as easily as you run the
+full pipeline. Cores return tagged tuples and are usable and testable on their
+own — no pipeline required.
 
 ## The four layers
 
@@ -129,6 +138,36 @@ end
 MyApp.BankTrust.verify("api.bank.example.com", port: 443)
 ```
 
+## The return contract
+
+Every core follows one rule so you can cherry-pick any of them and know what
+you'll get back:
+
+- **Success** is `:ok` or `{:ok, info}`.
+- **Failure** is always `{:error, %Vouch.Error{}}`.
+
+A `Vouch.Error` carries a stable `reason` atom you can match on, a human
+`message`, a `remediation` hint, and structured `meta`:
+
+```elixir
+case Vouch.Pinning.verify(chain, spki: pin) do
+  :ok ->
+    :trusted
+
+  {:error, %Vouch.Error{reason: :no_pin_match}} ->
+    rotate_pins()
+
+  {:error, %Vouch.Error{} = err} ->
+    Logger.warning(Exception.message(err))   # + err.remediation
+end
+```
+
+Reason codes are documented in one place — `Vouch.Reason` (`describe/1`,
+`remediation/1`, `all/0`). In the pipeline the same data rides along on each
+result, so `report.failed.reason` and `report.failed.remediation` are just as
+matchable and actionable. Time-sensitive checks take a `:now` option (via
+`Vouch.Clock`) for deterministic tests.
+
 ## Architecture
 
 Vouch is "Plug, but for connection trust." Two layers per check:
@@ -150,6 +189,8 @@ Vouch                     top-level API + pipe sugar
 ├── Vouch.Check           behaviour every adapter implements
 ├── Vouch.Chain           short-circuiting runner (+ :telemetry spans)
 ├── Vouch.Result/Report   structured per-check + overall verdicts
+├── Vouch.Error/Reason    uniform error struct + versioned reason catalog
+├── Vouch.Clock           injectable "now" for deterministic time checks
 ├── Vouch.Profile         `use`-macro DSL for named, reusable policies
 ├── functional cores (standalone): Vouch.{DNS,Reachability,HTTP,Retry,
 │     TLS,Pinning,Hostname,ChainValidation,Revocation,OCSP,

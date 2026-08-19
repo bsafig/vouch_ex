@@ -6,6 +6,25 @@ All notable changes to this project are documented here. The format is based on
 ## [Unreleased]
 
 ### Added
+- **Tier 0: uniform return contract, stable reason codes & clock injection**:
+  - `Vouch.Error` — the single error struct every core returns on failure
+    (`{:error, %Vouch.Error{}}`), carrying a stable `reason` atom, human
+    `message`, `remediation` hint, `check`, and structured `meta`. Also an
+    `Exception`, so it can be raised or passed to `Exception.message/1`.
+  - `Vouch.Reason` — the versioned catalog of every reason code, with
+    `describe/1`, `remediation/1`, `known?/1`, and `all/0`. Reason atoms are the
+    stable contract; the strings are advisory.
+  - `Vouch.Result` gained `reason` and `remediation` fields plus
+    `Result.from_error/3`, so a pipeline failure is as matchable and actionable
+    as a standalone core call (`report.failed.reason` / `.remediation`).
+  - `Vouch.Clock.now/1` centralizes "now"; time-sensitive checks accept `:now`
+    for deterministic, reproducible results.
+  - Every functional core (Layers 1–3) and pipeline adapter migrated to the
+    contract. **Success shapes are unchanged** (`:ok` / `{:ok, info}`); only the
+    error side is standardized. A pluggable attestation verifier's own
+    `{:error, reason}` still passes through verbatim.
+
+### Added (prior unreleased work)
 - **OCSP revocation with response caching (Layer 2)**:
   - `Vouch.OCSP` — RFC 6960 client: builds OCSP requests, verifies signed
     responses end to end (successful status, `BasicOCSPResponse` signature
